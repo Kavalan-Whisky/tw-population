@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>台灣人口金字塔 | 1980–2040</title>
+<meta name="description" content="台灣人口金字塔互動視覺化：1980 至 2040 年齡結構、扶養比、老化指數與中位年齡變化。">
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--card2:#16213a;--ink:#e2e8f0;--mut:#94a3b8;--male:#38bdf8;--female:#fb7185;--acc:#facc15;--line:#334155}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Noto Sans TC","PingFang TC",sans-serif;background:linear-gradient(180deg,#0b1120,var(--bg) 320px);color:var(--ink)}
+.wrap{max-width:980px;margin:0 auto;padding:20px 16px 40px}
+header{text-align:center;padding:18px 0 6px}h1{margin:0;font-size:clamp(26px,6vw,42px);letter-spacing:.02em}
+.sub{color:var(--mut);margin:8px 0 0;line-height:1.6}
+.badge{display:inline-block;background:#78350f;color:#fde68a;border:1px solid #b45309;border-radius:999px;padding:2px 12px;font-size:13px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-top:18px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.yearBig{font-size:clamp(34px,8vw,54px);font-weight:800;line-height:1;color:var(--acc)}
+button,select{background:#0f172a;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 16px;font-size:16px;cursor:pointer}
+button:hover,select:hover{border-color:var(--acc)}button.primary{background:var(--acc);color:#422006;font-weight:700;border-color:var(--acc)}
+input[type=range]{flex:1 1 220px;accent-color:var(--acc);height:36px}
+.ticks{display:flex;justify-content:space-between;color:var(--mut);font-size:12px;margin-top:2px}
+.legend{display:flex;gap:18px;justify-content:center;margin:6px 0 12px;font-size:15px}
+.dot{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px}
+.row{display:grid;grid-template-columns:1fr 52px 1fr;align-items:center;gap:6px;margin:2px 0}
+.age{text-align:center;color:var(--mut);font-size:12px;font-variant-numeric:tabular-nums}
+.barWrap{height:18px;position:relative;background:rgba(148,163,184,.08);border-radius:4px}
+.bar{height:100%;border-radius:4px;transition:width .45s ease;min-width:1px}
+.mWrap{display:flex;justify-content:flex-end}.mBar{background:linear-gradient(90deg,#0369a1,var(--male))}
+.fBar{background:linear-gradient(90deg,var(--female),#be123c)}
+.cmp{position:absolute;top:0;height:100%;border:2px dashed #f8fafc;border-radius:4px;pointer-events:none;opacity:.85}
+.mWrap .cmp{right:0}.fWrap .cmp{left:0}
+.val{font-size:11px;color:var(--mut);white-space:nowrap}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.stat{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:14px;text-align:center}
+.stat b{display:block;font-size:24px;color:var(--acc);font-variant-numeric:tabular-nums}
+.stat span{color:var(--mut);font-size:13px}
+.note{color:var(--mut);line-height:1.8;font-size:15px}
+h2{margin:4px 0 12px;font-size:20px}
+footer{color:var(--mut);font-size:13px;line-height:1.8;text-align:center;margin-top:26px;border-top:1px solid var(--line);padding-top:16px}
+@media(max-width:560px){.row{grid-template-columns:1fr 42px 1fr}.barWrap{height:15px}.val{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>👥 台灣人口金字塔</h1>
+<p class="sub">從年輕的台灣到超高齡社會——拖動年份，看 60 年的年齡結構如何翻轉。</p>
+<span class="badge" id="projBadge" hidden>⚠️ 未來年份為推估值</span>
+</header>
+
+<section class="card" aria-label="年份控制">
+<div class="controls">
+<div class="yearBig" id="yearLabel">2024</div>
+<button class="primary" id="playBtn" type="button">▶ 播放</button>
+<label>對照年份
+<select id="compareSel"><option value="">不對照</option></select></label>
+</div>
+<input type="range" id="yearSlider" min="1980" max="2040" step="1" value="2024" aria-label="年份">
+<div class="ticks"><span>1980</span><span>1990</span><span>2000</span><span>2010</span><span>2020</span><span>2030 推估</span><span>2040 推估</span></div>
+</section>
+
+<section class="card" aria-label="人口金字塔">
+<div class="legend"><span><span class="dot" style="background:var(--male)"></span>男性（左）</span><span><span class="dot" style="background:var(--female)"></span>女性（右）</span><span id="cmpLegend" hidden>┄ 白色虛線＝對照年份</span></div>
+<div id="pyramid"></div>
+<p class="note" style="text-align:center;margin:10px 0 0">每格為 5 歲年齡組，單位：千人。滑鼠停留可看確切數字。</p>
+</section>
+
+<section class="card" aria-label="統計指標">
+<h2>📊 <span id="statsYear">2024</span> 年關鍵指標</h2>
+<div class="stats">
+<div class="stat"><b id="stTotal">–</b><span>總人口</span></div>
+<div class="stat"><b id="stOld">–</b><span>65 歲以上占比</span></div>
+<div class="stat"><b id="stYoung">–</b><span>0–14 歲占比</span></div>
+<div class="stat"><b id="stDep">–</b><span>扶養比（每百位工作人口）</span></div>
+<div class="stat"><b id="stAging">–</b><span>老化指數（65+ ÷ 0–14 ×100）</span></div>
+<div class="stat"><b id="stMedian">–</b><span>中位年齡（約）</span></div>
+</div>
+<p class="note" id="insight"></p>
+</section>
+
+<section class="card">
+<h2>🧭 怎麼讀這座金字塔？</h2>
+<p class="note">1980 年的台灣是典型的「擴張型」金字塔：底座寬、頂端尖，幼年人口約占三分之一。隨著生育率下降，底座逐年收窄；醫療進步讓頂端變寬，形狀先變成「燈籠型」，再走向頭重腳輕的「倒金字塔」。2025 年前後台灣 65 歲以上人口突破 20%，正式進入<strong>超高齡社會</strong>；推估到 2040 年，老年人口占比將逼近三成，扶養比大幅上升——這正是長照、年金與勞動力議題的核心背景。</p>
+</section>
+
+<footer>
+<p>資料為約略整理值（依內政部戶政司人口統計與國發會人口推估之趨勢概略編製，各年齡組為四捨五入之千人數），正式統計以內政部戶政司／國發會為準；2030、2040 年為推估，年份之間為線性內插僅供視覺呈現。</p>
+<p>本網站為非營利教育用途，不構成任何政策或投資建議。</p>
+</footer>
+</div>
+
+<script>
+"use strict";
+// 每年 18 個五歲年齡組 [男, 女]，單位：千人（約略整理值）
+var COHORTS=["0–4","5–9","10–14","15–19","20–24","25–29","30–34","35–39","40–44","45–49","50–54","55–59","60–64","65–69","70–74","75–79","80–84","85+"];
+var DATA={
+1980:[[898,846],[1013,959],[1050,998],[971,925],[853,815],[727,699],[641,618],[578,560],[523,508],[460,450],[386,403],[316,351],[250,296],[147,187],[97,131],[56,81],[27,41],[17,29]],
+1990:[[809,762],[860,814],[981,932],[1049,1000],[1047,1002],[958,921],[835,805],[729,706],[641,623],[570,557],[484,507],[404,450],[328,389],[218,277],[145,197],[87,126],[44,67],[29,48]],
+2000:[[647,610],[788,744],[867,822],[825,786],[803,769],[922,885],[1040,1003],[1018,986],[896,872],[775,757],[634,663],[520,580],[413,491],[329,417],[250,339],[169,244],[93,143],[67,110]],
+2010:[[499,470],[584,553],[713,677],[776,740],[818,782],[838,804],[879,848],[1005,974],[1046,1018],[980,957],[844,883],[697,777],[539,640],[409,517],[304,412],[224,323],[141,217],[103,171]],
+2020:[[474,446],[518,489],[562,533],[628,598],[716,685],[782,751],[825,795],[868,840],[933,906],[953,930],[942,985],[870,969],[761,903],[618,783],[428,579],[287,414],[172,266],[132,218]],
+2024:[[402,379],[469,443],[535,507],[556,529],[643,616],[731,702],[796,767],[838,812],[858,835],[901,879],[913,954],[904,1006],[813,967],[708,898],[535,724],[337,488],[205,316],[164,270]],
+2030:[[349,328],[392,370],[456,433],[520,496],[541,518],[626,602],[711,686],[774,750],[816,793],[836,815],[849,887],[861,960],[851,1012],[784,994],[648,876],[450,651],[283,437],[223,370]],
+2040:[[310,292],[330,312],[370,352],[431,411],[492,471],[511,492],[592,571],[672,652],[732,712],[771,753],[765,799],[778,867],[788,937],[778,987],[733,992],[574,830],[394,609],[318,524]]
+};
+var YEARS=Object.keys(DATA).map(Number).sort(function(a,b){return a-b});
+var MAXV=1150; // 千人，固定刻度
+
+function interpolate(year){
+  year=Math.max(YEARS[0],Math.min(YEARS[YEARS.length-1],year));
+  if(DATA[year])return DATA[year].map(function(c){return c.slice()});
+  var lo=YEARS[0],hi=YEARS[YEARS.length-1];
+  for(var i=0;i<YEARS.length-1;i++){if(year>YEARS[i]&&year<YEARS[i+1]){lo=YEARS[i];hi=YEARS[i+1];break}}
+  var t=(year-lo)/(hi-lo);
+  return DATA[lo].map(function(c,j){return [c[0]+(DATA[hi][j][0]-c[0])*t, c[1]+(DATA[hi][j][1]-c[1])*t]});
+}
+function stats(year){
+  var d=interpolate(year),total=0,young=0,old=0,work=0,male=0,female=0;
+  d.forEach(function(c,i){var s=c[0]+c[1];total+=s;male+=c[0];female+=c[1];
+    if(i<3)young+=s; else if(i>=13)old+=s; else work+=s;});
+  // 中位年齡：累積至半數的年齡組內線性內插
+  var half=total/2,acc=0,median=85;
+  for(var i=0;i<d.length;i++){var s=d[i][0]+d[i][1];
+    if(acc+s>=half){median=i*5+5*(half-acc)/s;break} acc+=s;}
+  return {year:year,total:total,male:male,female:female,young:young,old:old,work:work,
+    youngPct:young/total*100,oldPct:old/total*100,
+    dependency:(young+old)/work*100,agingIndex:old/young*100,medianAge:median,
+    projected:year>2024};
+}
+function fmtWan(k){return (k/10).toLocaleString("zh-Hant",{maximumFractionDigits:0})+" 萬"}
+
+var slider=document.getElementById("yearSlider"),compareSel=document.getElementById("compareSel");
+YEARS.forEach(function(y){var o=document.createElement("option");o.value=y;o.textContent=y+(y>2024?"（推估）":"");compareSel.appendChild(o)});
+// 建立列（由上而下：85+ 到 0–4）
+var pyr=document.getElementById("pyramid"),rows=[];
+for(var i=COHORTS.length-1;i>=0;i--){
+  var row=document.createElement("div");row.className="row";
+  row.innerHTML='<div class="barWrap mWrap"><div class="bar mBar"></div><div class="cmp" hidden></div></div>'+
+    '<div class="age">'+COHORTS[i]+'</div>'+
+    '<div class="barWrap fWrap"><div class="bar fBar"></div><div class="cmp" hidden></div></div>';
+  pyr.appendChild(row);
+  rows[i]={m:row.querySelector(".mBar"),f:row.querySelector(".fBar"),
+    cm:row.querySelector(".mWrap .cmp"),cf:row.querySelector(".fWrap .cmp"),row:row};
+}
+var currentYear=2024;
+function render(year){
+  currentYear=year;
+  var d=interpolate(year),cmpYear=compareSel.value?Number(compareSel.value):null;
+  var cd=cmpYear?interpolate(cmpYear):null;
+  d.forEach(function(c,i){
+    rows[i].m.style.width=(c[0]/MAXV*100)+"%";
+    rows[i].f.style.width=(c[1]/MAXV*100)+"%";
+    rows[i].row.title=COHORTS[i]+" 歲：男 "+Math.round(c[0])+" 千人、女 "+Math.round(c[1])+" 千人";
+    rows[i].cm.hidden=!cd;rows[i].cf.hidden=!cd;
+    if(cd){rows[i].cm.style.width=(cd[i][0]/MAXV*100)+"%";rows[i].cf.style.width=(cd[i][1]/MAXV*100)+"%";}
+  });
+  document.getElementById("cmpLegend").hidden=!cd;
+  var s=stats(year);
+  document.getElementById("yearLabel").textContent=Math.round(year);
+  document.getElementById("statsYear").textContent=Math.round(year);
+  document.getElementById("projBadge").hidden=!s.projected;
+  document.getElementById("stTotal").textContent=fmtWan(s.total);
+  document.getElementById("stOld").textContent=s.oldPct.toFixed(1)+"%";
+  document.getElementById("stYoung").textContent=s.youngPct.toFixed(1)+"%";
+  document.getElementById("stDep").textContent=s.dependency.toFixed(1);
+  document.getElementById("stAging").textContent=s.agingIndex.toFixed(0);
+  document.getElementById("stMedian").textContent=s.medianAge.toFixed(1)+" 歲";
+  var msg;
+  if(year<1995)msg="年輕台灣：幼年人口遠多於老年人口，老化指數不到 30，扶養壓力主要來自養育下一代。";
+  else if(year<2010)msg="轉型期：出生數下滑、金字塔底座收窄，工作年齡人口占比達到高峰，扶養比處於低點。";
+  else if(year<2025)msg="高齡化加速：2018 年台灣進入高齡社會（65+ 達 14%），老年人口已超越幼年人口。";
+  else msg="超高齡社會（推估）：65 歲以上占比突破 20% 並持續攀升，每百位工作人口要扶養的人數快速增加。";
+  document.getElementById("insight").textContent="💡 "+msg;
+  return s;
+}
+slider.addEventListener("input",function(){stopPlay();render(Number(slider.value))});
+compareSel.addEventListener("change",function(){render(currentYear)});
+
+var timer=null;
+function stopPlay(){if(timer){clearInterval(timer);timer=null;document.getElementById("playBtn").textContent="▶ 播放"}}
+function play(){
+  if(timer){stopPlay();return}
+  var y=Number(slider.value);if(y>=2040)y=1980;
+  document.getElementById("playBtn").textContent="⏸ 暫停";
+  timer=setInterval(function(){
+    y+=0.5;if(y>=2040){y=2040;stopPlay()}
+    slider.value=Math.round(y);render(y);
+  },120);
+}
+document.getElementById("playBtn").addEventListener("click",play);
+render(2024);
+
+window.__app={DATA:DATA,YEARS:YEARS,COHORTS:COHORTS,interpolate:interpolate,stats:stats,
+  render:render,play:play,stopPlay:stopPlay,
+  getYear:function(){return currentYear},isPlaying:function(){return !!timer}};
+</script>
+</body>
+</html>
